@@ -1,0 +1,15 @@
+name: CI OK
+description: Require every supplied GitHub Actions job to have passed
+inputs:
+  needs-json:
+    description: JSON returned by toJSON(needs) in the calling job
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Check required job outcomes
+      shell: bash
+      env:
+        CI_NEEDS_JSON: ${{ inputs.needs-json }}
+        CI_OK_ACTION_PATH: ${{ github.action_path }}
+      run: python3 "$CI_OK_ACTION_PATH/gate.py" jobs "$CI_NEEDS_JSON"

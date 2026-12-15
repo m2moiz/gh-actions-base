@@ -2,9 +2,8 @@ name: ci
 
 # Lint, spellcheck, test, coverage. The lane that gates every merge.
 #
-# Every job in this file is designed to be a REQUIRED status check. A workflow
-# that is not required is advisory, and an advisory check is a habit rather
-# than a gate -- see .github/bootstrap.sh, which makes them binding.
+# Keep the existing required contexts during rollout. ci-ok summarizes this
+# workflow independently; the security workflow has its own check.
 
 on:
   push:
@@ -110,19 +109,13 @@ jobs:
         run: uv lock --check
 
       - name: tests with coverage
-        run: uv run pytest --cov --cov-report=xml --cov-report=term
+        run: uv run --locked pytest --cov --cov-report=xml --cov-report=term --junitxml=junit.xml
 
-      # A SKIPPED TEST AND A PASSING TEST LOOK IDENTICAL IN AN EXIT CODE.
-      # This is not paranoia: a skipif on the very condition a gate exists to
-      # detect reports green in exactly the broken state. If a skip is
-      # legitimate, make it explicit here rather than letting it hide.
+      # Check the report from that same run, not the last lines of a second
+      # invocation. Preserve pytest's exit status and reject missing evidence.
       - name: no test may silently skip
-        run: |
-          uv run pytest -q 2>&1 | tail -3 | tee /tmp/summary
-          if grep -q 'skipped' /tmp/summary; then
-            echo "::error::a test SKIPPED -- a dependency is missing on the runner"
-            exit 1
-          fi
+        if: ${{ always() }}
+        run: uv run --locked python .github/actions/ci-ok/gate.py junit junit.xml
 
       - uses: codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f # v7.0.0
         with:
@@ -131,3 +124,18 @@ jobs:
           # flaky under load; set CODECOV_TOKEN and this stops being a coin flip.
           token: ${{ secrets.CODECOV_TOKEN }}
           fail_ci_if_error: true
+
+  ci-ok:
+    name: ci-ok
+    if: ${{ always() }}
+    needs: [lint, typos, test]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/ci-ok
+        with:
+          needs-json: ${{ toJSON(needs) }}
