@@ -42,15 +42,9 @@ def check_junit(filename):
     cases = list(root.iter("testcase"))
     if not cases:
         return fail("No test cases in the JUnit report.")
-    counts = {
-        tag: sum(case.find(tag) is not None for case in cases)
-        for tag in ("failure", "error", "skipped")
-    }
+    counts = {tag: sum(case.find(tag) is not None for case in cases) for tag in ("failure", "error", "skipped")}
     if any(counts.values()):
-        return fail(
-            f"JUnit: {counts['failure']} failed, {counts['error']} errors, "
-            f"{counts['skipped']} skipped."
-        )
+        return fail(f"JUnit: {counts['failure']} failed, {counts['error']} errors, {counts['skipped']} skipped.")
     print(f"JUnit: {len(cases)} tests passed.")
     return 0
 
